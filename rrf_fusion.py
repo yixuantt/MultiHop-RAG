@@ -30,6 +30,9 @@ def add_ranked_list(
             }
 
         record = fused[key]
+        # Each source contributes only its best rank for this passage.
+        if record.get(f"{source_name}_rank") is not None:
+            continue
 
         record["rrf_score"] += weight / (rrf_k + rank)
         record[f"{source_name}_rank"] = rank

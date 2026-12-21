@@ -213,6 +213,9 @@ class HybridRetriever:
                     }
 
                 record = fused[key]
+                # Each source contributes only its best rank for this passage.
+                if record.get(f"{source}_rank") is not None:
+                    continue
                 record["rrf_score"] += 1.0 / (self.rrf_k + rank)
                 record[f"{source}_rank"] = rank
                 record[f"{source}_score"] = scored_node.get_score()
