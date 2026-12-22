@@ -21,8 +21,44 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
+def _tokens(text: str) -> list[str]:
+    return re.findall(r"\w+", text.lower())
+
+
 def has_intersection(prediction: str, gold: str) -> bool:
-    return bool(set(prediction.split()).intersection(gold.split()))
+    """True iff the whole gold answer appears in the prediction as consecutive word tokens.
+
+    Sharing one word with the gold answer ("Sam Altman" vs "Sam Bankman-Fried",
+    "The Guardian" vs "The Verge") is not enough. Punctuation and case are ignored.
+    A yes/no gold must be the first word of the prediction, so a reply that merely
+    contains "no" somewhere ("I cannot answer: no passage mentions it") is not correct.
+    """
+    pred, gold_tokens = _tokens(prediction), _tokens(gold)
+    if not gold_tokens:
+        return False
+    if gold_tokens in (["yes"], ["no"]):
+        return bool(pred) and pred[0] == gold_tokens[0]
+    return any(_contains(pred, variant) for variant in _gold_variants(gold))
+
+
+def _gold_variants(gold: str) -> list[list[str]]:
+    """The gold tokens, plus the same without a parenthetical note or a leading "the".
+
+    "The All Blacks (New Zealand national rugby team)" is answered correctly by
+    "The All Blacks" or "All Blacks"; "The Federal Reserve" by "Federal Reserve".
+    """
+    variants = [_tokens(gold)]
+    for text in (gold, re.sub(r"\([^)]*\)", " ", gold)):
+        tokens = _tokens(text)
+        variants.append(tokens)
+        if len(tokens) > 1 and tokens[0] == "the":
+            variants.append(tokens[1:])
+    return [v for v in variants if v]
+
+
+def _contains(pred: list[str], gold_tokens: list[str]) -> bool:
+    n = len(gold_tokens)
+    return any(pred[i : i + n] == gold_tokens for i in range(len(pred) - n + 1))
 
 
 def extract_answer(text: str) -> str:
